@@ -26,7 +26,7 @@ const start = {
 const source = ref(
   playerSource({ server: serverPref.state.current, type, id, ...start, resumeAt: resumePosition(library.getProgress(type, id), start) }),
 )
-const tracker = createPositionTracker()
+const tracker = createPositionTracker(source.value.resumeAt)
 
 const meta = ref(null)
 const metaError = ref('')
@@ -71,7 +71,7 @@ function onPlayerEvent(e) {
     (type !== 'movie' && e.episode && e.episode !== current.episode)
   if (type === 'tv' && e.season) current.season = e.season
   if (type !== 'movie' && e.episode) current.episode = e.episode
-  tracker.observe(e, Boolean(moved))
+  if (!tracker.observe(e, Boolean(moved))) return
   if (!meta.value) return
 
   // VidRift's pause has no duration: use the last one seen.

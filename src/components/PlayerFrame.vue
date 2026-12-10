@@ -2,8 +2,9 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { parseServerMessage } from '../lib/servers.js'
 import { createVidRiftResume, VIDRIFT_ORIGIN } from '../lib/vidrift.js'
+import { createBingeResume, BINGE_ORIGIN } from '../lib/bingeapi.js'
 
-// Mount one per source (key it by source.url): the VidRift resume runs once per load.
+// Mount one per source (key it by source.url): the VidRift and BingeAPI resumes run once per load.
 const props = defineProps({
   source: { type: Object, required: true },
   title: { type: String, default: 'Player' },
@@ -11,10 +12,13 @@ const props = defineProps({
 const emit = defineEmits(['player-event'])
 const frame = ref(null)
 
+const post = (origin) => (m) => frame.value?.contentWindow?.postMessage(m, origin)
 const resume =
   props.source.server === 'vidrift'
-    ? createVidRiftResume(props.source.resumeAt, (m) => frame.value?.contentWindow?.postMessage(m, VIDRIFT_ORIGIN))
-    : null
+    ? createVidRiftResume(props.source.resumeAt, post(VIDRIFT_ORIGIN))
+    : props.source.server === 'binge'
+      ? createBingeResume(props.source.resumeAt, post(BINGE_ORIGIN))
+      : null
 let timer = null
 
 function stopResume() {
@@ -22,8 +26,9 @@ function stopResume() {
   timer = null
 }
 
+// VidRift is asked for its state every second; BingeAPI's resume waits for its events instead.
 function onLoad() {
-  if (!resume?.active || timer) return
+  if (!resume?.active || !resume.tick || timer) return
   timer = setInterval(() => {
     if (!resume.tick()) stopResume()
   }, 1000)

@@ -11,14 +11,14 @@ const memoryStorage = () => {
 
 describe('server list', () => {
   it('offers vidy first, then the backups', () => {
-    expect(SERVERS.map((s) => s.key)).toEqual(['vidy', 'vidrift', 'vidora'])
-    expect(SERVERS.map((s) => s.label)).toEqual(['Vidy', 'VidRift', 'Vidora'])
+    expect(SERVERS.map((s) => s.key)).toEqual(['vidy', 'vidrift', 'vidora', 'binge', 'cinelite'])
+    expect(SERVERS.map((s) => s.label)).toEqual(['Vidy', 'VidRift', 'Vidora', 'BingeAPI', 'CineLite'])
   })
 
-  it('leaves Vidora out for anime', () => {
-    expect(serverChoices('movie').map((s) => s.key)).toEqual(['vidy', 'vidrift', 'vidora'])
-    expect(serverChoices('tv').map((s) => s.key)).toEqual(['vidy', 'vidrift', 'vidora'])
-    expect(serverChoices('anime').map((s) => s.key)).toEqual(['vidy', 'vidrift'])
+  it('leaves Vidora and BingeAPI out for anime', () => {
+    expect(serverChoices('movie').map((s) => s.key)).toEqual(['vidy', 'vidrift', 'vidora', 'binge', 'cinelite'])
+    expect(serverChoices('tv').map((s) => s.key)).toEqual(['vidy', 'vidrift', 'vidora', 'binge', 'cinelite'])
+    expect(serverChoices('anime').map((s) => s.key)).toEqual(['vidy', 'vidrift', 'cinelite'])
   })
 
   it('treats unknown keys as vidy', () => {
@@ -41,6 +41,17 @@ describe('playerSource', () => {
       .toEqual({ server: 'vidrift', url: 'https://embed.vidrift.net/embed/tv/1396/1/4?brandColor=8B5CF6&hide=lock', resumeAt: 300 })
   })
 
+  it('passes the start time in the url for CineLite, not for BingeAPI (it seeks by message)', () => {
+    expect(playerSource({ server: 'cinelite', type: 'anime', id: 21, episode: 5, resumeAt: 90.5 }))
+      .toEqual({ server: 'cinelite', url: 'https://embed.cinelite.xyz/anime/21/5?color=8B5CF6&t=90', resumeAt: 90.5 })
+    expect(playerSource({ server: 'binge', type: 'movie', id: 550, resumeAt: 90.5 }))
+      .toEqual({ server: 'binge', url: 'https://bingeapi.st/embed/movie/550?color=8B5CF6&resume=0', resumeAt: 90.5 })
+  })
+
+  it('falls back to vidy for anime on BingeAPI', () => {
+    expect(playerSource({ server: 'binge', type: 'anime', id: 21, episode: 5, resumeAt: 0 }).server).toBe('vidy')
+  })
+
   it('falls back to vidy for anime on Vidora', () => {
     const source = playerSource({ server: 'vidora', type: 'anime', id: 21, episode: 5, resumeAt: 0 })
     expect(source.server).toBe('vidy')
@@ -60,6 +71,13 @@ describe('parseServerMessage', () => {
     expect(parseServerMessage({ type: 'PLAYER_EVENT', data: { event: 'seeked', currentTime: 7, duration: 9 } }))
       .toEqual({ event: 'seeked', currentTime: 7, duration: 9 })
     expect(parseServerMessage({ type: 'MEDIA_DATA', data: {} })).toBeNull()
+  })
+
+  it('reads BingeAPI and CineLite objects', () => {
+    expect(parseServerMessage({ source: 'bingeapi_player', event: 'time', info: 42 }))
+      .toEqual({ event: 'timeupdate', currentTime: 42, duration: 0 })
+    expect(parseServerMessage({ type: 'CINELITE_PLAYBACK_PROGRESS', payload: { isAnime: false, season: 2, episode: 1, currentTime: 9, duration: 50 } }))
+      .toEqual({ event: 'timeupdate', currentTime: 9, duration: 50, season: 2, episode: 1 })
   })
 })
 
@@ -110,6 +128,8 @@ describe('serverFor', () => {
     expect(serverFor('vidora', 'anime')).toBe('vidy')
     expect(serverFor('vidrift', 'anime')).toBe('vidrift')
     expect(serverFor('vidora', 'tv')).toBe('vidora')
+    expect(serverFor('binge', 'anime')).toBe('vidy')
+    expect(serverFor('cinelite', 'anime')).toBe('cinelite')
     expect(serverFor('gone', 'movie')).toBe('vidy')
   })
 })

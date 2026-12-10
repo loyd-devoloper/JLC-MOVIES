@@ -53,4 +53,33 @@ describe('createPositionTracker', () => {
     t.observe({ event: 'timeupdate', currentTime: 420, duration: 1400 })
     expect(t.resumeAt(saved, { season: 1, episode: 2 })).toBe(420)
   })
+
+  it('starts at the resume time', () => {
+    const t = createPositionTracker(552)
+    expect(t.position).toBe(552)
+    expect(t.resumeAt(null, {})).toBe(552)
+  })
+
+  it('skips a timeupdate that jumps back to the start (a player reloading its stream)', () => {
+    const t = createPositionTracker(552)
+    expect(t.observe({ event: 'timeupdate', currentTime: 0, duration: 0 })).toBe(false)
+    expect(t.observe({ event: 'timeupdate', currentTime: 1.2, duration: 6121 })).toBe(false)
+    expect(t.position).toBe(552)
+    expect(t.observe({ event: 'timeupdate', currentTime: 553, duration: 6121 })).toBe(true)
+    expect(t.position).toBe(553)
+  })
+
+  it('still follows the viewer back to the start by seeking', () => {
+    const t = createPositionTracker(552)
+    expect(t.observe({ event: 'seeked', currentTime: 0, duration: 6121 })).toBe(true)
+    expect(t.observe({ event: 'timeupdate', currentTime: 2, duration: 6121 })).toBe(true)
+    expect(t.position).toBe(2)
+  })
+
+  it('acts on every other event', () => {
+    const t = createPositionTracker(552)
+    expect(t.observe({ event: 'play', currentTime: 0, duration: 0 })).toBe(true)
+    expect(t.observe({ event: 'ended', currentTime: 0, duration: 0 })).toBe(true)
+    expect(t.observe({ event: 'timeupdate', currentTime: 3, duration: 1400 }, true)).toBe(true)
+  })
 })
